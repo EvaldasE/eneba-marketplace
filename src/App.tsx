@@ -1,13 +1,40 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import './App.css'
+import Cart from './Cart'
+import { addToCart } from './cartUtils'
 
-const games = [
-  { id: 1, name: 'Minecraft', platform: 'PC', price: 19.99 },
-  { id: 2, name: 'Stardew Valley', platform: 'PC', price: 12.99 },
-  { id: 3, name: 'Terraria', platform: 'PC', price: 9.99 },
+type Game = {
+  id: number
+  name: string
+  platform: string
+  region: string
+  price: number
+}
+
+const offers = [
+  { id: 1, gameId: 1, seller: 'Demo Store A', price: 19.99 },
+  { id: 2, gameId: 1, seller: 'Demo Store B', price: 21.49 },
+  { id: 3, gameId: 2, seller: 'Demo Store A', price: 12.99 },
+  { id: 4, gameId: 3, seller: 'Demo Store B', price: 9.99 },
 ]
 
 function App() {
+  const [games, setGames] = useState<Game[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    fetch('http://localhost:8000/')
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error('Failed to load games')
+        }
+        return response.json()
+      })
+      .then((data: Game[]) => setGames(data))
+      .catch(() => setError('Could not load games'))
+      .finally(() => setLoading(false))
+  }, [])
   const [search, setSearch] = useState('')
   const [maxPrice, setMaxPrice] = useState('')
   const [sortOrder, setSortOrder] = useState('')
@@ -31,6 +58,80 @@ function App() {
     sortedGames.sort((a, b) => b.price - a.price)
   }
 
+  if (loading) {
+    return <p>Loading games...</p>
+  }
+
+  if (error) {
+    return <p>{error}</p>
+  }
+
+  if (window.location.pathname === '/cart') {
+    return <Cart />
+  }
+  const productMatch = window.location.pathname.match(/^\/product\/(\d+)$/)
+
+  if (productMatch) {
+    const productId = Number(productMatch[1])
+    const game = games.find((game) => game.id === productId)
+    const gameOffers = offers.filter((offer) => offer.gameId === productId)
+
+    if (!game) {
+      return (
+        <main className="store">
+          <h1>Product not found</h1>
+          <a href="/">Back to store</a>
+        </main>
+      )
+    }
+
+    return (
+      <main className="store">
+        <a href="/">← Back to store</a>
+
+        <h1>{game.name}</h1>
+        <p>{game.platform} · Global</p>
+
+        <strong>
+          {game.price.toLocaleString('lt-LT', {
+            style: 'currency',
+            currency: 'EUR',
+          })}
+        </strong>
+        <h2>Seller offers</h2>
+
+        {gameOffers.map((offer) => (
+          <article className="offer" key={offer.id}>
+            <span>{offer.seller}</span>
+            <button onClick={() => {
+              addToCart({
+                id: offer.id,
+                name: game.name,
+                seller: offer.seller,
+                price: offer.price,
+              })
+
+              window.location.href = '/cart'
+            }}>
+              Add to cart
+            </button>
+
+            <strong>
+              {offer.price.toLocaleString('lt-LT', {
+                style: 'currency',
+                currency: 'EUR',
+              })}
+            </strong>
+          </article>
+        ))}
+
+        {gameOffers.length === 0 && <p>No offers available.</p>}
+
+
+      </main>
+    )
+  }
+
   return (
     <>
       <header className="header">
@@ -44,6 +145,9 @@ function App() {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
+        <a className="cart-link" href="/cart">
+          🛒 Cart
+        </a>
       </header>
 
       <main className="store">
@@ -72,11 +176,15 @@ function App() {
             <option value="price-desc">Price: high to low</option>
           </select>
         </label>
-        
+
         <div className="game-grid">
           {sortedGames.map((game) => (
             <article className="game-card" key={game.id}>
-              <h2>{game.name}</h2>
+              <h2>
+                <a href={`/product/${game.id}`}>
+                  {game.name}
+                </a>
+              </h2>
               <p>{game.platform} · Global</p>
               <strong>
                 {game.price.toLocaleString('lt-LT', {
