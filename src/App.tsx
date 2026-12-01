@@ -2,6 +2,11 @@ import { useState, useEffect } from 'react'
 import './App.css'
 import Cart from './Cart'
 import { addToCart } from './cartUtils'
+import Auth from './Auth'
+import Orders from './Orders'
+import Fuse from 'fuse.js'
+import Home from './Home'
+
 
 type Game = {
   id: number
@@ -9,16 +14,63 @@ type Game = {
   platform: string
   region: string
   price: number
+  image: string
 }
 
-const offers = [
-  { id: 1, gameId: 1, seller: 'Demo Store A', price: 19.99 },
-  { id: 2, gameId: 1, seller: 'Demo Store B', price: 21.49 },
-  { id: 3, gameId: 2, seller: 'Demo Store A', price: 12.99 },
-  { id: 4, gameId: 3, seller: 'Demo Store B', price: 9.99 },
-]
+type Offer = {
+  id: number
+  gameId: number
+  seller: string
+  price: number
+}
 
 function App() {
+  const [platform, setPlatform] = useState('all')
+  const [region, setRegion] = useState('all')
+  const [offers, setOffers] = useState<Offer[]>([])
+  const [offersError, setOffersError] = useState('')
+
+
+  useEffect(() => {
+    fetch('http://localhost:8000/offers.php')
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error('Failed to load offers')
+        }
+        return response.json()
+      })
+      .then((data: Offer[]) => setOffers(data))
+      .catch(() => setOffersError('Could not load offers'))
+  }, [])
+
+  const [user, setUser] = useState<{
+    id: number
+    email: string
+  } | null>(null)
+
+  useEffect(() => {
+    fetch('http://localhost:8000/auth.php?action=me', {
+      credentials: 'include',
+    })
+      .then((response) => response.json())
+      .then((data) => setUser(data.user))
+      .catch(console.error)
+  }, [])
+
+  async function logout() {
+    const response = await fetch(
+      'http://localhost:8000/auth.php?action=logout',
+      {
+        method: 'POST',
+        credentials: 'include',
+      }
+    )
+
+    if (response.ok) {
+      setUser(null)
+      window.location.href = '/'
+    }
+  }
   const [games, setGames] = useState<Game[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -39,15 +91,29 @@ function App() {
   const [maxPrice, setMaxPrice] = useState('')
   const [sortOrder, setSortOrder] = useState('')
 
-  const filteredGames = games.filter((game) => {
-    const matchesSearch = game.name
-      .toLowerCase()
-      .includes(search.trim().toLowerCase())
+  const fuse = new Fuse(games, {
+    keys: ['name'],
+    threshold: 0.35,
+    ignoreLocation: true,
+  })
 
+  const searchedGames = search.trim()
+    ? fuse.search(search).map((result) => result.item)
+    : games
+
+  const filteredGames = searchedGames.filter((game) => {
     const matchesPrice =
-      maxPrice === '' || game.price <= Number(maxPrice)
+      maxPrice === '' ||
+      maxPrice === 'all' ||
+      game.price <= Number(maxPrice)
 
-    return matchesSearch && matchesPrice
+    const matchesPlatform =
+      platform === 'all' || game.platform === platform
+
+    const matchesRegion =
+      region === 'all' || game.region === region
+
+    return matchesPrice && matchesPlatform && matchesRegion
   })
 
   const sortedGames = [...filteredGames]
@@ -66,6 +132,14 @@ function App() {
     return <p>{error}</p>
   }
 
+  if (window.location.pathname === '/orders') {
+    return <Orders />
+  }
+
+  if (window.location.pathname === '/auth') {
+    return <Auth />
+  }
+
   if (window.location.pathname === '/cart') {
     return <Cart />
   }
@@ -79,6 +153,9 @@ function App() {
     if (!game) {
       return (
         <main className="store">
+          {!search.trim() && <Home />}
+
+          <div id="catalog"></div>
           <h1>Product not found</h1>
           <a href="/">Back to store</a>
         </main>
@@ -90,7 +167,7 @@ function App() {
         <a href="/">← Back to store</a>
 
         <h1>{game.name}</h1>
-        <p>{game.platform} · Global</p>
+        <p>{game.platform} · {game.region}</p>
 
         <strong>
           {game.price.toLocaleString('lt-LT', {
@@ -99,6 +176,7 @@ function App() {
           })}
         </strong>
         <h2>Seller offers</h2>
+        {offersError && <p>{offersError}</p>}
 
         {gameOffers.map((offer) => (
           <article className="offer" key={offer.id}>
@@ -148,9 +226,29 @@ function App() {
         <a className="cart-link" href="/cart">
           🛒 Cart
         </a>
+        {user ? (
+          <>
+            <span>{user.email}</span>
+            <button onClick={logout}>Log out</button>
+          </>
+        ) : (
+          <a className="cart-link" href="/auth">
+            Log in
+          </a>
+        )}
+
+        {user && (
+          <a className="cart-link" href="/orders">
+            My orders
+          </a>
+        )}
+
       </header>
 
       <main className="store">
+        {!search.trim() && <Home />}
+
+        <div id="catalog"></div>
         <h1>Games</h1>
         <label>
           Max price:{' '}
@@ -177,9 +275,41 @@ function App() {
           </select>
         </label>
 
+        <select
+          value={platform}
+          onChange={(e) => setPlatform(e.target.value)}
+        >
+          <option value="all">All platforms</option>
+          {[...new Set(games.map((game) => game.platform))]
+            .map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+        </select>
+
+        <select
+          value={region}
+          onChange={(e) => setRegion(e.target.value)}
+        >
+          <option value="all">All regions</option>
+          {[...new Set(games.map((game) => game.region))]
+            .map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+        </select>
+
         <div className="game-grid">
           {sortedGames.map((game) => (
             <article className="game-card" key={game.id}>
+              <img
+                className="game-cover"
+                src={game.image}
+                alt={game.name}
+                loading="lazy"
+              />
               <h2>
                 <a href={`/product/${game.id}`}>
                   {game.name}
