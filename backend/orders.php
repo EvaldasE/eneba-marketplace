@@ -1,4 +1,3 @@
-
 <?php
 
 header('Content-Type: application/json');
@@ -10,6 +9,13 @@ header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit;
 }
+
+session_set_cookie_params([
+    'httponly' => true,
+    'secure' => getenv('APP_ENV') === 'production',
+    'samesite' => 'Lax',
+    'path' => '/'
+]);
 
 session_start();
 

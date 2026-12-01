@@ -1,7 +1,9 @@
-
 <?php
 
-$db = new PDO('sqlite:' . dirname(__DIR__) . '/marketplace.sqlite');
+$dbPath = getenv('DB_PATH')
+    ?: dirname(__DIR__) . '/marketplace.sqlite';
+
+$db = new PDO('sqlite:' . $dbPath);
 
 $db->setAttribute(
     PDO::ATTR_ERRMODE,

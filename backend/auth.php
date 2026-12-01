@@ -1,4 +1,3 @@
-
 <?php
 
 header('Content-Type: application/json');
@@ -13,7 +12,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 session_set_cookie_params([
     'httponly' => true,
-    'samesite' => 'Lax'
+    'secure' => getenv('APP_ENV') === 'production',
+    'samesite' => 'Lax',
+    'path' => '/'
 ]);
 
 session_start();

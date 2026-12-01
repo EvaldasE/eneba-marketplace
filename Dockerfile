@@ -23,4 +23,11 @@ RUN chown -R www-data:www-data /var/www/html
 
 COPY apache.conf /etc/apache2/sites-available/000-default.conf
 
+RUN mkdir -p /var/lib/marketplace \
+    && chown -R www-data:www-data /var/lib/marketplace
+
+ENV DB_PATH=/var/lib/marketplace/marketplace.sqlite
+
+ENV APP_ENV=production
+
 EXPOSE 80
