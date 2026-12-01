@@ -16,7 +16,7 @@ function Cart() {
 
     try {
       const response = await fetch(
-        'http://localhost:8000/orders.php',
+        '/api/orders.php',
         {
           method: 'POST',
           credentials: 'include',

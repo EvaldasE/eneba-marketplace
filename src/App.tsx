@@ -32,7 +32,7 @@ function App() {
 
 
   useEffect(() => {
-    fetch('http://localhost:8000/offers.php')
+    fetch('/api/offers.php')
       .then((response) => {
         if (!response.ok) {
           throw new Error('Failed to load offers')
@@ -49,7 +49,7 @@ function App() {
   } | null>(null)
 
   useEffect(() => {
-    fetch('http://localhost:8000/auth.php?action=me', {
+    fetch('/api/auth.php?action=me', {
       credentials: 'include',
     })
       .then((response) => response.json())
@@ -59,7 +59,7 @@ function App() {
 
   async function logout() {
     const response = await fetch(
-      'http://localhost:8000/auth.php?action=logout',
+      '/api/auth.php?action=logout',
       {
         method: 'POST',
         credentials: 'include',
@@ -76,7 +76,7 @@ function App() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    fetch('http://localhost:8000/')
+    fetch('/api/index.php')
       .then((response) => {
         if (!response.ok) {
           throw new Error('Failed to load games')

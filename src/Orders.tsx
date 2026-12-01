@@ -14,7 +14,7 @@ function Orders() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    fetch('http://localhost:8000/orders.php', {
+    fetch('/api/orders.php', {
       credentials: 'include',
     })
       .then(async (response) => {

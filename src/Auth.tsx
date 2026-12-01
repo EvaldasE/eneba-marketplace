@@ -15,7 +15,7 @@ function Auth() {
 
     try {
       const response = await fetch(
-        `http://localhost:8000/auth.php?action=${mode}`,
+        `/api/auth.php?action=${mode}`,
         {
           method: 'POST',
           credentials: 'include',
